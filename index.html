@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevUtils — Free Online Developer Utilities That Work Offline in Your Browser</title>
+<meta name="description" content="Free developer utilities for hex, bytes, base64, bitwise math and number-base conversion. Everything runs locally in your browser — no server, no uploads, works offline.">
+<link rel="canonical" href="https://survivor8793.github.io/index.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="index.html">DevUtils</a>
+  <nav class="site-nav">
+    <a href="tools/hex-converter.html">Hex Converter</a>
+    <a href="tools/byte-array-generator.html">Byte Array Generator</a>
+    <a href="tools/bit-calculator.html">Bit Calculator</a>
+    <a href="tools/base-converter.html">Base Converter</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Free developer utilities — works offline in your browser</h1>
+  <p class="lede">
+    A small set of low-level tools for people who work close to the metal: binary data,
+    memory dumps, packet bytes, register values, encoding formats. Every tool is pure
+    client-side JavaScript. Nothing you type is sent anywhere — you can disconnect from
+    the network entirely, and the pages keep working. No accounts, no limits, no ads,
+    no analytics.
+  </p>
+
+  <ul class="tool-list">
+    <li>
+      <a href="tools/hex-converter.html">Hex Converter</a>
+      <p>Convert between hexadecimal, plain text, byte arrays and Base64 — in any direction, live. Paste a hex dump, get the string; paste Base64, get the bytes.</p>
+    </li>
+    <li>
+      <a href="tools/byte-array-generator.html">Byte Array Generator</a>
+      <p>Turn hex bytes or a text string into ready-to-paste arrays: C <code>uint8_t buf[]</code>, Python <code>bytes</code> literals, JavaScript <code>Uint8Array</code>. Configurable prefix, case and line width.</p>
+    </li>
+    <li>
+      <a href="tools/bit-calculator.html">Bit Calculator</a>
+      <p>Visual 64-bit bitwise calculator: AND, OR, XOR, NOT, shifts, with clickable bit grids and a bit-mask highlighter. See exactly which bits move where.</p>
+    </li>
+    <li>
+      <a href="tools/base-converter.html">Base Converter</a>
+      <p>Convert integers and fractions between bases 2–36, and inspect IEEE-754 floating-point numbers field by field — sign, exponent, mantissa — for both 32-bit and 64-bit formats.</p>
+    </li>
+  </ul>
+
+  <h2>Why browser-based?</h2>
+  <p>
+    Most copy-paste utilities on the internet POST your data to a server before showing a
+    result. For binary blobs, keys, dumps or anything vaguely sensitive that is a problem —
+    and it is also unnecessary. Converting a number base or formatting a byte array is a
+    few microseconds of local computation. These pages ship a single HTML file each with
+    inline vanilla JavaScript: no frameworks, no CDN requests, no external fonts. Save
+    them to disk and they work from <code>file://</code> with no connection at all.
+  </p>
+
+  <h2>Who these tools are for</h2>
+  <p>
+    Embedded and systems programmers pasting firmware blobs into headers; reverse
+    engineers decoding strings out of a dump; network programmers checking a Base64 or
+    hex-encoded payload; students learning two's complement, bit masking and IEEE-754
+    floating point. Each tool page explains the underlying formats and formulas, so the
+    output is something you can verify by hand, not just trust.
+  </p>
+</main>
+
+<footer class="site-footer">
+  <p>DevUtils — free developer utilities, works offline in your browser.</p>
+  <p>Contact: <a href="mailto:contact@survival.ops.mode">survival.ops.mode@proton.me</a> <!-- TODO: replace placeholder contact and domain --> </p>
+</footer>
+
+</body>
+</html>

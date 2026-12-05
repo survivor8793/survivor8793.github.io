@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Base Converter — Bases 2 to 36 with Fractions and IEEE-754 Float Inspector (32/64-bit)</title>
+<meta name="description" content="Convert numbers between any base from 2 to 36, including fractional values, and inspect IEEE-754 binary32/binary64 floats field by field: sign, exponent, mantissa. Exact math, runs in your browser.">
+<link rel="canonical" href="https://survivor8793.github.io/tools/base-converter.html">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="../index.html">DevUtils</a>
+  <nav class="site-nav">
+    <a href="../index.html">Home</a>
+    <a href="hex-converter.html">Hex Converter</a>
+    <a href="byte-array-generator.html">Byte Array Generator</a>
+    <a href="bit-calculator.html">Bit Calculator</a>
+    <a href="base-converter.html" aria-current="page">Base Converter</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Base Converter <span class="badge">2–36 · fractions · IEEE-754</span></h1>
+  <p class="lede">
+    Positional-notation conversion between any radix from 2 to 36 — with exact handling of
+    fractional values — plus an IEEE-754 floating-point inspector that splits a number into
+    its sign, exponent and mantissa fields for both binary32 (float) and binary64 (double).
+    <strong>All processing happens in your browser.</strong>
+  </p>
+
+  <section class="tool" aria-label="radix converter">
+    <div class="grid-2">
+      <div>
+        <label for="radixIn">Value</label>
+        <input type="text" id="radixIn" spellcheck="false" value="255.625">
+        <label for="fromBase" style="margin-top:0.8rem">From base</label>
+        <select id="fromBase"></select>
+      </div>
+      <div>
+        <label for="toBase">To base</label>
+        <select id="toBase"></select>
+        <label for="maxFrac" style="margin-top:0.8rem">Max fractional digits</label>
+        <input type="number" id="maxFrac" value="40" min="0" max="256">
+      </div>
+    </div>
+    <p class="error" id="radixError" role="alert"></p>
+    <div class="out">
+      <table class="kv">
+        <tr><th>Result</th><td id="resMain">—</td></tr>
+        <tr><th>Integer part</th><td id="resInt">—</td></tr>
+        <tr><th>Fractional part</th><td id="resFrac">—</td></tr>
+        <tr><th>Exactness</th><td id="resExact">—</td></tr>
+        <tr><th>Also in base 2 / 8 / 10 / 16</th><td id="resCommon">—</td></tr>
+      </table>
+    </div>
+    <p class="note">Conversion uses exact integer (rational) arithmetic internally — digits are never round-tripped through JavaScript floats, so long values and repeating fractions stay correct.</p>
+  </section>
+
+  <section class="tool" aria-label="ieee-754 encoder">
+    <p class="panel-title">IEEE-754: number → bits</p>
+    <div class="grid-2">
+      <div>
+        <label for="fltIn">Decimal number</label>
+        <input type="text" id="fltIn" spellcheck="false" value="0.1">
+      </div>
+      <div>
+        <label for="fltWidth">Format</label>
+        <select id="fltWidth">
+          <option value="32" selected>binary32 (float, 32-bit)</option>
+          <option value="64">binary64 (double, 64-bit)</option>
+        </select>
+      </div>
+    </div>
+    <p class="error" id="fltError" role="alert"></p>
+    <div class="out"><table class="kv" id="fltTable"></table></div>
+    <p class="note">Accepted special inputs: <code class="inline">nan</code>, <code class="inline">inf</code>, <code class="inline">-inf</code>.</p>
+  </section>
+
+  <section class="tool" aria-label="ieee-754 decoder">
+    <p class="panel-title">IEEE-754: bits → number</p>
+    <div class="grid-2">
+      <div>
+        <label for="decIn">Bit pattern (hex, with or without 0x)</label>
+        <input type="text" id="decIn" spellcheck="false" value="0x3F800000">
+      </div>
+      <div>
+        <label for="decWidth">Format</label>
+        <select id="decWidth">
+          <option value="32" selected>binary32 (32-bit)</option>
+          <option value="64">binary64 (64-bit)</option>
+        </select>
+      </div>
+    </div>
+    <p class="error" id="decError" role="alert"></p>
+    <div class="out"><table class="kv" id="decTable"></table></div>
+  </section>
+
+  <article class="seo">
+    <h2>What this tool does</h2>
+    <p>
+      A "base" (radix) tells you how many digits exist per position and what each position
+      is worth. A numeral dₙ…d₁d₀.f₁f₂… in base b stands for
+    </p>
+    <pre>value = Σ dᵢ · bⁱ   (i ≥ 0 for digits left of the point,
+                     i &lt; 0 for digits right of it)</pre>
+    <p>
+      This converter accepts any base from 2 to 36, using <code class="inline">0–9</code> then
+      <code class="inline">a–z</code> as digits — the same convention as
+      <code class="inline">parseInt(x, 36)</code>.
+    </p>
+    <h3>Converting integers and fractions</h3>
+    <p>
+      The textbook algorithm for the integer part is repeated division by the target base —
+      the remainders read backwards are the digits. For the fraction you multiply instead:
+      0.625 × 2 = 1.25 → <b>1</b>; 0.25 × 2 = 0.5 → <b>0</b>; 0.5 × 2 = 1.0 → <b>1</b>;
+      done — so 255.625 = <code class="inline">11111111.101</code>₂.
+    </p>
+    <p>
+      A fraction terminates in base b only if, in lowest terms, its denominator's prime
+      factors all divide b. 1/2 and 1/8 terminate in binary; 1/10 does <em>not</em> (10 = 2·5
+      carries the factor 5) — hence <code class="inline">0.1 = 0.0001100110011…</code>₂ forever.
+      The "Exactness" row reports whether the digits shown are complete.
+    </p>
+    <h3>IEEE-754 floating point</h3>
+    <p>
+      A binary float stores three fields: a <strong>sign</strong> bit s, a
+      <strong>biased exponent</strong> e, and a <strong>mantissa (significand)</strong> m.
+      For normal numbers:
+    </p>
+    <pre>value = (−1)ˢ × 1.m × 2^(e − bias)
+binary32: 1 + 8 + 23 bits, bias 127
+binary64: 1 + 11 + 52 bits, bias 1023</pre>
+    <p>
+      The leading 1 is implicit (normal significands always lie in [1, 2)), which buys one
+      extra bit of precision. Exponent field all-zeros means zero or <em>subnormal</em>
+      (no implicit 1, value = (−1)ˢ × 0.m × 2^(1−bias)); exponent all-ones means infinity
+      (m = 0) or NaN (m ≠ 0). Example: 1.5 = 1.1₂ × 2⁰ → binary32 sign 0, e = 127
+      (<code class="inline">01111111</code>), m = <code class="inline">100…0</code> → bits
+      <code class="inline">0x3FC00000</code>.
+    </p>
+    <p>
+      Rounding errors like <code class="inline">0.1 + 0.2 ≠ 0.3</code> come from
+      representability, not from JavaScript being sloppy: 0.1 has no finite binary expansion,
+      so the stored value is the nearest float. Use the inspector above to see those bits.
+    </p>
+
+    <h2>Frequently asked questions</h2>
+
+    <h3>Why is 0.1 stored as 0.100000001490116… in binary32?</h3>
+    <p>23 mantissa bits cannot represent 1/10 exactly; the encoder rounds to the nearest
+    binary fraction. The field table shows the exact stored exponent and mantissa so you
+    can reconstruct the value.</p>
+
+    <h3>Can it convert very large integers without losing digits?</h3>
+    <p>Yes. Integer conversion works on arbitrary-precision integers (<code class="inline">BigInt</code>),
+    and fractional values are exact ratios of two integers, so 10⁵⁰ in base 36 converts
+    correctly — unlike <code class="inline">Number.toString(36)</code>, which loses precision
+    past 2⁵³.</p>
+
+    <h3>What do "subnormal" numbers mean?</h3>
+    <p>Subnormals fill the gap below the smallest normal value by giving up the implicit
+    leading 1: the exponent stays at its minimum while the significand shrinks toward zero.
+    That gives gradual underflow — tiny values degrade in precision instead of snapping to
+    zero — at the cost of slower handling on some CPUs.</p>
+
+    <h3>Does the tool send my numbers anywhere?</h3>
+    <p>No. There is no backend: conversion and float inspection run entirely in your browser.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p>DevUtils — free developer utilities, works offline in your browser.</p>
+  <p>Contact: <a href="mailto:contact@survival.ops.mode">survival.ops.mode@proton.me</a></p>
+</footer>
+
+<script>
+"use strict";
+(function () {
+  var DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+  function digitVal(ch) {
+    var v = DIGITS.indexOf(ch.toLowerCase());
+    return v;
+  }
+
+  // ---------- radix converter ----------
+
+  var elRadixIn = document.getElementById("radixIn");
+  var elFrom = document.getElementById("fromBase");
+  var elTo = document.getElementById("toBase");
+  var elMaxFrac = document.getElementById("maxFrac");
+  var elRadixErr = document.getElementById("radixError");
+
+  for (var b = 2; b <= 36; b++) {
+    var label = "Base " + b + (b === 2 ? " (binary)" : b === 8 ? " (octal)" : b === 10 ? " (decimal)" : b === 16 ? " (hex)" : b === 36 ? " (alphanumeric)" : "");
+    var o1 = new Option(label, b), o2 = new Option(label, b);
+    elFrom.add(o1); elTo.add(o2);
+  }
+  elFrom.value = "10";
+  elTo.value = "2";
+
+  // parse "ddd.fff" in given base -> { neg, num, den } BigInt exact ratio
+  function parseRational(str, base) {
+    var s = str.trim().toLowerCase();
+    if (!s) throw new Error("Enter a value.");
+    var neg = false;
+    if (s[0] === "+") s = s.slice(1);
+    else if (s[0] === "-") { neg = true; s = s.slice(1); }
+    if (s.indexOf("_") !== -1) s = s.replace(/_/g, "");
+    var dot = s.indexOf(".");
+    var intPart = dot === -1 ? s : s.slice(0, dot);
+    var fracPart = dot === -1 ? "" : s.slice(dot + 1);
+    if (dot !== -1 && s.indexOf(".", dot + 1) !== -1) throw new Error("More than one radix point.");
+    if (intPart === "" && fracPart === "") throw new Error("Empty number.");
+    if (intPart === "") intPart = "0";
+    var bad = new Set(), anyDigit = false;
+    var B = BigInt(base);
+    function toBigInt(digits) {
+      var acc = 0n;
+      for (var i = 0; i < digits.length; i++) {
+        var v = digitVal(digits[i]);
+        if (v === -1 || v >= base) { bad.add(digits[i]); anyDigit = false; continue; }
+        acc = acc * B + BigInt(v);
+        anyDigit = true;
+      }
+      return acc;
+    }
+    var num = toBigInt(intPart);
+    var den = 1n;
+    if (fracPart !== "") {
+      var f = toBigInt(fracPart);
+      if (bad.size) { /* handled below */ }
+      den = B ** BigInt(fracPart.length);
+      num = num * den + f;
+    }
+    if (bad.size) {
+      throw new Error('Digits ' + Array.from(bad).map(function (c) { return '"' + c + '"'; }).join(", ") +
+        ' are invalid in base ' + base + ' (allowed: ' + DIGITS.slice(0, base) + ').');
+    }
+    return { neg: neg, num: num, den: den };
+  }
+
+  function intToBase(v, base) { // v: BigInt >= 0
+    if (v === 0n) return "0";
+    var B = BigInt(base), out = "";
+    while (v > 0n) { out = DIGITS[Number(v % B)] + out; v /= B; }
+    return out;
+  }
+
+  // exact rational -> string in target base; returns {text, terminates}
+  function rationalToBase(r, base, maxFrac) {
+    var sign = r.neg && (r.num !== 0n) ? "-" : "";
+    var B = BigInt(base);
+    var intDigits = intToBase(r.num / r.den, base);
+    var rem = r.num % r.den;
+    var fracDigits = "";
+    while (rem !== 0n && fracDigits.length < maxFrac) {
+      rem *= B;
+      fracDigits += DIGITS[Number(rem / r.den)];
+      rem %= r.den;
+    }
+    var terminates = rem === 0n;   // only true if the loop ended because the remainder hit zero
+    var text = sign + intDigits + (fracDigits ? "." + fracDigits : "");
+    return { text: text, intPart: sign + intDigits, fracPart: fracDigits, terminates: terminates };
+  }
+
+  function updateRadix() {
+    try {
+      var from = Number(elFrom.value), to = Number(elTo.value);
+      var maxF = Math.min(256, Math.max(0, parseInt(elMaxFrac.value, 10) || 0));
+      var r = parseRational(elRadixIn.value, from);
+      var out = rationalToBase(r, to, maxF);
+      document.getElementById("resMain").textContent = out.text + (to === 16 && /[a-z]/.test(out.text) ? "  (base " + to + ")" : "  (base " + to + ")");
+      document.getElementById("resInt").textContent = out.intPart;
+      document.getElementById("resFrac").textContent = out.fracPart || "(none)";
+      var shownDigits = out.fracPart.length;
+      document.getElementById("resExact").textContent = out.terminates
+        ? "exact — the representation terminates"
+        : "rounded — the fraction does not terminate in base " + to + "; " + shownDigits + " digits shown";
+      var common = [2, 8, 10, 16].filter(function (x) { return x !== to; })
+        .map(function (x) { return x + ": " + rationalToBase(r, x, Math.max(maxF, 16)).text; });
+      document.getElementById("resCommon").textContent = common.join("   |   ");
+      elRadixErr.textContent = "";
+    } catch (e) {
+      elRadixErr.textContent = "⚠ " + e.message;
+      ["resMain", "resInt", "resFrac", "resExact", "resCommon"].forEach(function (id) {
+        document.getElementById(id).textContent = "—";
+      });
+    }
+  }
+  [elRadixIn, elFrom, elTo, elMaxFrac].forEach(function (el) {
+    el.addEventListener("input", updateRadix);
+    el.addEventListener("change", updateRadix);
+  });
+
+  // ---------- IEEE-754 ----------
+
+  function encodeBits(value, width) {
+    if (width === 32) {
+      var buf32 = new ArrayBuffer(4);
+      var dv32 = new DataView(buf32);
+      dv32.setFloat32(0, value);           // big-endian
+      return { bits: BigInt(dv32.getUint32(0)), width: 32 };
+    }
+    var buf64 = new ArrayBuffer(8);
+    var dv64 = new DataView(buf64);
+    dv64.setFloat64(0, value);
+    return { bits: dv64.getBigUint64(0), width: 64 };
+  }
+
+  function decodeBits(bits, width) {
+    var buf = new ArrayBuffer(width / 8);
+    var dv = new DataView(buf);
+    if (width === 32) { dv.setUint32(0, Number(bits & 0xFFFFFFFFn)); return dv.getFloat32(0); }
+    dv.setBigUint64(0, bits & ((1n << 64n) - 1n)); return dv.getFloat64(0);
+  }
+
+  function fieldReport(bits, width) {
+    var eBits = width === 32 ? 8 : 11;
+    var mBits = width === 32 ? 23 : 52;
+    var bias = (1 << (eBits - 1)) - 1;
+    var E = width === 32 ? BigInt(eBits) : BigInt(eBits);
+    var M = BigInt(mBits);
+    var ALLM = (1n << M) - 1n;
+    var ALLE = (1n << E) - 1n;
+    var sign = bits >> BigInt(width - 1);
+    var exp = (bits >> M) & ALLE;
+    var mant = bits & ALLM;
+    var value = decodeBits(bits, width);
+
+    var kind;
+    if (exp === 0n && mant === 0n) kind = sign ? "negative zero" : "zero";
+    else if (exp === 0n) kind = "subnormal (denormal) — no implicit leading 1, unbiased exponent = " + (1 - bias);
+    else if (exp === ALLE) kind = mant === 0n ? "infinity" : "NaN (quiet, mantissa ≠ 0)";
+    else kind = "normal — unbiased exponent = " + (Number(exp) - bias);
+
+    var expBinary = exp.toString(2).padStart(eBits, "0");
+    var mantBinary = mant.toString(2).padStart(mBits, "0");
+
+    var hexLen = width / 4;
+    var rows = [
+      ["Bit pattern (hex)", "0x" + bits.toString(16).toUpperCase().padStart(hexLen, "0")],
+      ["Bit pattern (bin)", bits.toString(2).padStart(width, "0").replace(/(.{8})/g, "$1 ")],
+      ["Sign s", sign.toString() + (sign ? "  (negative)" : "  (positive)")],
+      ["Exponent e (" + eBits + " bits, biased)", expBinary + "  = " + exp.toString()],
+      ["Unbiased exponent", (exp === 0n && mant !== 0n) ? (1 - bias) + "  (subnormal)"
+        : exp === ALLE ? "n/a (not finite)"
+        : String(Number(exp) - bias)],
+      ["Mantissa m (" + mBits + " bits)", mantBinary],
+      ["Leading bit (implicit)", (exp === 0n) ? "0 (subnormal/zero)" : "1"],
+      ["Class", kind],
+      ["Decoded value", Number.isNaN(value) ? "NaN" : (width === 32 ? value.toPrecision(9) : value.toPrecision(17)).replace(/E([+-]?)/, "e$1")],
+      ["Value = (−1)^s × 1.m × 2^E", (sign ? "−" : "+") + "1." + mantBinary + "₂ × 2^" +
+        ((exp === 0n && mant !== 0n) ? (1 - bias) : (Number(exp) - bias))]
+    ];
+    return rows;
+  }
+
+  function renderTable(tableEl, rows) {
+    var html = "";
+    for (var i = 0; i < rows.length; i++) {
+      html += "<tr><th>" + rows[i][0] + "</th><td>" + rows[i][1] + "</td></tr>";
+    }
+    tableEl.innerHTML = html;
+  }
+
+  var elFltIn = document.getElementById("fltIn");
+  var elFltW = document.getElementById("fltWidth");
+  var elFltErr = document.getElementById("fltError");
+
+  function updateFloat() {
+    try {
+      var s = elFltIn.value.trim().toLowerCase();
+      if (!s) throw new Error("Enter a number.");
+      var v;
+      if (s === "nan") v = NaN;
+      else if (s === "inf" || s === "infinity" || s === "+inf" || s === "+infinity") v = Infinity;
+      else if (s === "-inf" || s === "-infinity") v = -Infinity;
+      else {
+        if (!/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s)) {
+          throw new Error('"' + elFltIn.value.trim() + '" is not a decimal number (use e-notation, e.g. 6.02e23).');
+        }
+        v = parseFloat(s);
+      }
+      var width = Number(elFltW.value);
+      renderTable(document.getElementById("fltTable"), fieldReport(encodeBits(v, width).bits, width));
+      elFltErr.textContent = "";
+    } catch (e) {
+      elFltErr.textContent = "⚠ " + e.message;
+      document.getElementById("fltTable").innerHTML = "";
+    }
+  }
+  [elFltIn, elFltW].forEach(function (el) {
+    el.addEventListener("input", updateFloat);
+    el.addEventListener("change", updateFloat);
+  });
+
+  var elDecIn = document.getElementById("decIn");
+  var elDecW = document.getElementById("decWidth");
+  var elDecErr = document.getElementById("decError");
+
+  function updateDecode() {
+    try {
+      var s = elDecIn.value.trim().replace(/^0[xX]/, "").replace(/[\s_]/g, "");
+      var width = Number(elDecW.value);
+      if (!/^[0-9a-fA-F]+$/.test(s)) throw new Error('Expected a hex bit pattern (digits 0-9, a-f), got "' + elDecIn.value.trim() + '".');
+      if (s.length > width / 4) throw new Error('Too many hex digits for ' + width + '-bit format (max ' + (width / 4) + ', got ' + s.length + ').');
+      var bits = BigInt("0x" + s);
+      renderTable(document.getElementById("decTable"), fieldReport(bits, width));
+      elDecErr.textContent = "";
+    } catch (e) {
+      elDecErr.textContent = "⚠ " + e.message;
+      document.getElementById("decTable").innerHTML = "";
+    }
+  }
+  [elDecIn, elDecW].forEach(function (el) {
+    el.addEventListener("input", updateDecode);
+    el.addEventListener("change", updateDecode);
+  });
+
+  updateRadix();
+  updateFloat();
+  updateDecode();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex Converter — Hex to String, String to Hex, Bytes and Base64 Online</title>
+<meta name="description" content="Free online hex converter: convert between hexadecimal, text strings, byte arrays and Base64 in any direction with live recalculation. All processing happens in your browser, works offline.">
+<link rel="canonical" href="https://survivor8793.github.io/tools/hex-converter.html">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="../index.html">DevUtils</a>
+  <nav class="site-nav">
+    <a href="../index.html">Home</a>
+    <a href="hex-converter.html" aria-current="page">Hex Converter</a>
+    <a href="byte-array-generator.html">Byte Array Generator</a>
+    <a href="bit-calculator.html">Bit Calculator</a>
+    <a href="base-converter.html">Base Converter</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Hex Converter <span class="badge">hex ↔ string ↔ bytes ↔ base64</span></h1>
+  <p class="lede">
+    Convert between hexadecimal, text, byte arrays and Base64 — bidirectionally and live.
+    Edit any one of the four fields and the other three update instantly.
+    <strong>All processing happens in your browser</strong> — nothing is uploaded, and the
+    page works with no network connection.
+  </p>
+
+  <section class="tool" aria-label="hex converter">
+    <div class="grid-2">
+      <div>
+        <label for="inHex">Hexadecimal</label>
+        <textarea id="inHex" spellcheck="false" placeholder="48 65 6c 6c 6f — or 0x48, 0x65, ... — or one continuous string like 48656c6c6f">48 65 6c 6c 6f 20 77 6f 72 6c 64 21</textarea>
+      </div>
+      <div>
+        <label for="inText">Text (UTF-8 string)</label>
+        <textarea id="inText" spellcheck="false" placeholder="Hello world!"></textarea>
+      </div>
+      <div>
+        <label for="inBytes">Byte array</label>
+        <textarea id="inBytes" spellcheck="false" placeholder="0x48, 0x65, 0x6c, ..."></textarea>
+      </div>
+      <div>
+        <label for="inB64">Base64</label>
+        <textarea id="inB64" spellcheck="false" placeholder="SGVsbG8gd29ybGQh"></textarea>
+      </div>
+    </div>
+    <p class="error" id="hexError" role="alert"></p>
+    <p class="note">Type into any field — it becomes the source and the other three are recalculated. Whitespace, commas and <code class="inline">0x</code> prefixes are accepted in hex and byte input.</p>
+  </section>
+
+  <article class="seo">
+    <h2>What this tool does</h2>
+    <p>
+      A byte in a computer is just a number from 0 to 255. The different representations
+      on this page are merely different ways of <em>writing</em> the same sequence of bytes:
+    </p>
+    <ul>
+      <li><strong>Hexadecimal</strong> (base-16): each byte becomes exactly two hex digits, because 16 × 16 = 256. Decimal 72 is <code class="inline">0x48</code> — 4 × 16 + 8 = 72.</li>
+      <li><strong>Text</strong>: bytes mapped to characters. For ASCII (0–127) the mapping is fixed: 72 = <code class="inline">H</code>, 101 = <code class="inline">e</code>. Above 127 this tool uses UTF-8, where non-ASCII characters take 2–4 bytes.</li>
+      <li><strong>Byte array</strong>: the same hex digits formatted as a programming-language array literal — <code class="inline">0x48, 0x65, 0x6c</code>.</li>
+      <li><strong>Base64</strong>: puts binary data into text-only channels (email, JSON, data URIs). It reads bytes in groups of 3 = 24 bits and writes 4 characters, each carrying 6 bits from the alphabet <code class="inline">A–Z a–z 0–9 + /</code>, with <code class="inline">=</code> padding when the input is not a multiple of 3 bytes long.</li>
+    </ul>
+    <p>
+      One representation is the source; the other three are derived from it, so the
+      byte-level conversion is lossless. Note the asymmetry: bytes → UTF-8 text can fail
+      (arbitrary bytes may not form valid UTF-8 — invalid sequences become the replacement
+      character <code class="inline">U+FFFD</code>). And Base64 is not encryption: it is
+      trivially reversible and must never be used to protect secrets.
+    </p>
+
+    <h2>Worked example</h2>
+    <p>The string <code class="inline">Hi!</code> encodes as:</p>
+    <pre>H   i   !
+72  105 33   (decimal)
+48  69  21   (hex, 2 digits per byte)
+
+Bits: 01001000 01101001 00100001
+Grouped by 6: 010010 000110 100100 100001
+Base64 chars: I    G    k    h      →  "IGkh" (3 bytes, no padding needed)</pre>
+
+    <h2>Frequently asked questions</h2>
+
+    <h3>How do I convert hex to text?</h3>
+    <p>Paste the hex into the Hexadecimal field (spaces, commas and <code class="inline">0x</code> prefixes are fine, and a continuous string like <code class="inline">48656c6c6f</code> works too). The Text field fills immediately with the decoded characters. If the hex contains byte values that are not valid UTF-8, you will see <code class="inline">?</code>-style replacement characters — the bytes are still correct, they just do not form a valid Unicode string.</p>
+
+    <h3>Why does my Base64 not decode?</h3>
+    <p>The most common causes are a stray character outside the Base64 alphabet (for example a URL-safe <code class="inline">-</code> or <code class="inline">_</code>, or an invisible newline pasted mid-string), or a truncated string: after removing padding, the character count modulo 4 may not be 1, and every 4 characters must be present. The converter reports which problem it found instead of returning garbage.</p>
+
+    <h3>Is my data sent to a server?</h3>
+    <p>No. The conversion is done entirely by JavaScript running in your browser — there is no backend, no network request, and no analytics. You can verify this in your developer tools' network tab, or simply save the page and open it with the network disconnected.</p>
+
+    <h3>What is the difference between hex and Base64?</h3>
+    <p>Both encode arbitrary bytes as text. Hex uses 16 characters, so every byte takes 2 characters (100% size overhead). Base64 packs 3 bytes into 4 characters (33% overhead), which is why it wins in emails and API payloads, while hex wins for inspecting dumps — every two digits are exactly one byte.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p>DevUtils — free developer utilities, works offline in your browser.</p>
+  <p>Contact: <a href="mailto:contact@survival.ops.mode">survival.ops.mode@proton.me</a></p>
+</footer>
+
+<script>
+"use strict";
+(function () {
+  var B64CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+  var elHex = document.getElementById("inHex");
+  var elText = document.getElementById("inText");
+  var elBytes = document.getElementById("inBytes");
+  var elB64 = document.getElementById("inB64");
+  var elErr = document.getElementById("hexError");
+
+  function fail(msg) {
+    elErr.textContent = "⚠ " + msg;
+    throw new Error(msg);
+  }
+
+  // ---- parsing sources -> Uint8Array ----
+
+  function parseHexInput(input) {
+    var cleaned = input.trim();
+    if (!cleaned) return new Uint8Array(0);
+    var parts = cleaned.split(/[\s,]+/);
+    var bytes = [];
+    for (var p = 0; p < parts.length; p++) {
+      var tok = parts[p];
+      if (/^0[xX]/.test(tok)) tok = tok.slice(2);
+      if (tok === "") continue;
+      if (tok.length <= 2) {
+        if (!/^[0-9a-fA-F]{1,2}$/.test(tok)) {
+          fail('Invalid hex byte "' + parts[p] + '" — expected 1–2 hex digits (0-9, a-f).');
+        }
+        bytes.push(parseInt(tok, 16));
+      } else {
+        // continuous hex string, e.g. "48656c6c6f"
+        if (tok.length % 2 !== 0) {
+          fail('Hex run "' + tok.slice(0, 12) + '…" has an odd number of digits (' + tok.length + '); each byte needs 2.');
+        }
+        if (!/^[0-9a-fA-F]+$/.test(tok)) {
+          var bad = tok.match(/[^0-9a-fA-F]/)[0];
+          fail('Invalid character "' + bad + '" in hex input — allowed: 0-9, a-f, A-F (plus spaces/commas/0x).');
+        }
+        for (var i = 0; i < tok.length; i += 2) {
+          bytes.push(parseInt(tok.substr(i, 2), 16));
+        }
+      }
+    }
+    return Uint8Array.from(bytes);
+  }
+
+  function parseBase64Input(input) {
+    var s = input.replace(/\s+/g, "");
+    if (!s) return new Uint8Array(0);
+    var badMatch = s.match(/[^A-Za-z0-9+/=]/);
+    if (badMatch) {
+      if (/[-_]/.test(badMatch[0])) {
+        fail('Invalid Base64 character "' + badMatch[0] + '" — this looks like URL-safe Base64; standard Base64 uses + and /.');
+      }
+      fail('Invalid Base64 character "' + badMatch[0] + '".');
+    }
+    var body = s.replace(/=+$/, "");
+    if (/=/.test(body)) fail('Padding "=" found in the middle of the Base64 string.');
+    if (body.length % 4 === 1) {
+      fail('Invalid Base64 length (' + body.length + ' data chars) — a 4-char group cannot contain exactly 1 symbol; the string looks truncated.');
+    }
+    var out = new Uint8Array(Math.floor(body.length * 6 / 8));
+    var buf = 0, bits = 0, k = 0;
+    for (var i = 0; i < body.length; i++) {
+      var v = B64CH.indexOf(body.charAt(i));
+      buf = (buf << 6) | v;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out[k++] = (buf >> bits) & 0xFF;
+      }
+    }
+    return out.subarray(0, k);
+  }
+
+  // ---- rendering bytes -> all formats ----
+
+  function bytesToBase64(bytes) {
+    var out = "";
+    for (var i = 0; i < bytes.length; i += 3) {
+      var b0 = bytes[i], b1 = bytes[i + 1], b2 = bytes[i + 2];
+      var n = (b0 << 16) | ((b1 === undefined ? 0 : b1) << 8) | (b2 === undefined ? 0 : b2);
+      out += B64CH.charAt((n >> 18) & 63) + B64CH.charAt((n >> 12) & 63);
+      out += (b1 === undefined) ? "=" : B64CH.charAt((n >> 6) & 63);
+      out += (b2 === undefined) ? "=" : B64CH.charAt(n & 63);
+    }
+    return out;
+  }
+
+  function pad2(n) { return n.toString(16).padStart(2, "0"); }
+
+  function renderAll(bytes, except) {
+    if (except !== "hex")   elHex.value  = Array.from(bytes, pad2).join(" ");
+    if (except !== "text")  elText.value = new TextDecoder("utf-8").decode(bytes);
+    if (except !== "bytes") elBytes.value = Array.from(bytes, function (b) { return "0x" + pad2(b); }).join(", ");
+    if (except !== "b64")   elB64.value  = bytesToBase64(bytes);
+    elErr.textContent = "";
+  }
+
+  function update(source) {
+    var bytes;
+    try {
+      if (source === "hex")        bytes = parseHexInput(elHex.value);
+      else if (source === "text")  bytes = new TextEncoder().encode(elText.value);
+      else if (source === "bytes") bytes = parseHexInput(elBytes.value);   // same token grammar
+      else                         bytes = parseBase64Input(elB64.value);
+      renderAll(bytes, source);
+    } catch (e) {
+      /* error already displayed by fail() */
+    }
+  }
+
+  elHex.addEventListener("input", function () { update("hex"); });
+  elText.addEventListener("input", function () { update("text"); });
+  elBytes.addEventListener("input", function () { update("bytes"); });
+  elB64.addEventListener("input", function () { update("b64"); });
+
+  // initial sync from the pre-filled hex field
+  update("hex");
+})();
+</script>
+
+</body>
+</html>

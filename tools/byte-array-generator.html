@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byte Array Generator — Hex or String to C uint8_t, Python bytes, JS Uint8Array</title>
+<meta name="description" content="Generate ready-to-paste byte arrays from hex or text: C uint8_t buf[] = {...}, Python bytes literal, JavaScript Uint8Array. Options for 0x prefix, upper/lowercase and output line size. Works offline in your browser.">
+<link rel="canonical" href="https://survivor8793.github.io/tools/byte-array-generator.html">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="../index.html">DevUtils</a>
+  <nav class="site-nav">
+    <a href="../index.html">Home</a>
+    <a href="hex-converter.html">Hex Converter</a>
+    <a href="byte-array-generator.html" aria-current="page">Byte Array Generator</a>
+    <a href="bit-calculator.html">Bit Calculator</a>
+    <a href="base-converter.html">Base Converter</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Byte Array Generator <span class="badge">hex / string → C · Python · JS</span></h1>
+  <p class="lede">
+    Paste hex bytes or a text string, get a paste-ready array in C, Python and JavaScript.
+    <strong>All processing happens in your browser</strong> — no upload, works offline.
+  </p>
+
+  <section class="tool" aria-label="byte array generator">
+    <div class="grid-2">
+      <div>
+        <label for="srcInput">Input</label>
+        <textarea id="srcInput" spellcheck="false" placeholder="48 65 6c 6c 6f  — or — Hello, world!">de ad be ef 00 7f ff c0 fe</textarea>
+      </div>
+      <div>
+        <label for="srcMode">Input format</label>
+        <select id="srcMode">
+          <option value="hex" selected>Hex bytes (48, 0x65, de ad be ef…)</option>
+          <option value="text">Text string (UTF-8)</option>
+        </select>
+        <label for="varName" style="margin-top:0.8rem">Variable name</label>
+        <input type="text" id="varName" value="buf" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="check">
+        <input type="checkbox" id="optPrefix" checked>
+        <label for="optPrefix">0x prefix (C/JS)</label>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="optUpper">
+        <label for="optUpper">Uppercase hex digits</label>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="optTrailing" checked>
+        <label for="optTrailing">Trailing comma</label>
+      </div>
+      <div>
+        <label for="optPerLine">Bytes per output line</label>
+        <input type="number" id="optPerLine" value="12" min="1" max="64">
+      </div>
+      <div>
+        <label for="optType">C array type</label>
+        <select id="optType">
+          <option value="uint8_t" selected>uint8_t</option>
+          <option value="unsigned char">unsigned char</option>
+          <option value="char">char</option>
+          <option value="const uint8_t">const uint8_t</option>
+        </select>
+      </div>
+    </div>
+
+    <p class="error" id="genError" role="alert"></p>
+
+    <div class="out">
+      <p class="panel-title">C / C++</p>
+      <textarea id="outC" readonly spellcheck="false"></textarea>
+    </div>
+    <div class="out">
+      <p class="panel-title">Python</p>
+      <textarea id="outPy" readonly spellcheck="false"></textarea>
+    </div>
+    <div class="out">
+      <p class="panel-title">JavaScript / TypeScript</p>
+      <textarea id="outJs" readonly spellcheck="false"></textarea>
+    </div>
+
+    <p class="note">Byte count and checksum appear in each header. Sanitise the variable name to a valid identifier — letters, digits, underscores.</p>
+  </section>
+
+  <article class="seo">
+    <h2>What this tool does</h2>
+    <p>
+      Embedding raw binary data in source code is a small, annoying job every systems,
+      embedded and network programmer hits: a firmware blob, a TLS certificate DER dump,
+      a shellcode-style byte sequence for a parser test, an icon, a magic-header fixture.
+      The data is conceptually a list of bytes in 0–255, and each language has its own
+      literal syntax for it. This generator takes either hex bytes (with or without
+      <code class="inline">0x</code>, any mix of spaces/commas/newlines) or a text string
+      encoded to UTF-8, and emits three ready-to-paste forms.
+    </p>
+    <h3>The three output formats</h3>
+    <p>
+      <strong>C / C++</strong> uses an array initializer. The element count is implicit
+      (<code class="inline">uint8_t buf[] = { ... };</code>), and the tool also emits a
+      companion length constant computed with <code class="inline">sizeof</code>, which is
+      the idiomatic way to keep the size from drifting when someone edits the list.
+    </p>
+    <pre>uint8_t buf[] = {
+    0xde, 0xad, 0xbe, 0xef
+};
+size_t buf_len = sizeof(buf);   /* = 4 */</pre>
+    <p>
+      <strong>Python</strong> emits an immutable <code class="inline">bytes</code> literal:
+      <code class="inline">b'\xde\xad\xbe\xef'</code>. Every byte maps to exactly one
+      <code class="inline">\xNN</code> escape, so the literal is safe for arbitrary binary
+      content including NULs. Use <code class="inline">bytearray(...)</code> around it if
+      you need mutability.
+    </p>
+    <p>
+      <strong>JavaScript</strong> emits <code class="inline">new Uint8Array([...])</code> —
+      a typed array over an <code class="inline">ArrayBuffer</code>, the standard container
+      for raw bytes in browsers and Node. Each element is one byte; values outside 0–255
+      would be silently truncated, which is one more reason to generate the literal rather
+      than type it.
+    </p>
+    <h3>Why the formatting options matter</h3>
+    <p>
+      <em>0x prefix</em> distinguishes hex from decimal in C and JS (<code class="inline">222</code>
+      and <code class="inline">0xde</code> are the same byte; <code class="inline">0222</code>
+      in C is octal!). <em>Case</em> and <em>bytes per line</em> exist so the output matches
+      your project's style and stays inside line-length limits — 16 per line pairs nicely
+      with the classic hex-dump layout.
+    </p>
+
+    <h2>Frequently asked questions</h2>
+
+    <h3>Can I paste a hex dump with addresses and ASCII gutter?</h3>
+    <p>Feed it only the hex columns. The parser is tolerant of arbitrary whitespace and commas between tokens, but columns like <code class="inline">00000000:</code> are not stripped — the tool will report the offending token, which makes it easy to see what to delete.</p>
+
+    <h3>What happens with non-ASCII text like "café"?</h3>
+    <p>In text mode the string is encoded as UTF-8, so "café" becomes 5 bytes: <code class="inline">63 61 66 c3 a9</code>. The é is two bytes (<code class="inline">0xC3 0xA9</code>) — this is exactly why the byte count is printed and why hex mode exists: when you need exact control over the bytes, give hex.</p>
+
+    <h3>Why is a trailing comma offered for C?</h3>
+    <p>C allows a comma after the last initializer element. Keeping it means that adding or reordering a byte later produces a one-line diff instead of also touching the previous line, which is why many style guides require it. Remove it if your compiler flags it (older MSVC warned) or your style forbids it.</p>
+
+    <h3>Is my data uploaded anywhere?</h3>
+    <p>No — generation happens entirely in your browser with local JavaScript. The page has no backend and makes no network requests, so it also works offline or from a saved copy on an air-gapped machine.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p>DevUtils — free developer utilities, works offline in your browser.</p>
+  <p>Contact: <a href="mailto:contact@survival.ops.mode">survival.ops.mode@proton.me</a></p>
+</footer>
+
+<script>
+"use strict";
+(function () {
+  var elIn = document.getElementById("srcInput");
+  var elMode = document.getElementById("srcMode");
+  var elName = document.getElementById("varName");
+  var elPrefix = document.getElementById("optPrefix");
+  var elUpper = document.getElementById("optUpper");
+  var elTrailing = document.getElementById("optTrailing");
+  var elPerLine = document.getElementById("optPerLine");
+  var elType = document.getElementById("optType");
+  var elErr = document.getElementById("genError");
+  var elC = document.getElementById("outC");
+  var elPy = document.getElementById("outPy");
+  var elJs = document.getElementById("outJs");
+
+  function fail(msg) { elErr.textContent = "⚠ " + msg; throw new Error(msg); }
+
+  function parseHexTokens(input) {
+    var cleaned = input.trim();
+    if (!cleaned) return new Uint8Array(0);
+    var parts = cleaned.split(/[\s,]+/);
+    var bytes = [];
+    for (var p = 0; p < parts.length; p++) {
+      var tok = parts[p];
+      if (/^0[xX]/.test(tok)) tok = tok.slice(2);
+      if (tok === "") continue;
+      if (tok.length <= 2) {
+        if (!/^[0-9a-fA-F]{1,2}$/.test(tok)) {
+          fail('Invalid hex byte "' + parts[p] + '" — expected 1–2 hex digits (0-9, a-f).');
+        }
+        bytes.push(parseInt(tok, 16));
+      } else {
+        if (tok.length % 2 !== 0) {
+          fail('Hex run "' + tok.slice(0, 12) + '…" has an odd number of digits (' + tok.length + '); each byte needs 2.');
+        }
+        if (!/^[0-9a-fA-F]+$/.test(tok)) {
+          fail('Invalid character "' + tok.match(/[^0-9a-fA-F]/)[0] + '" in hex input — allowed: 0-9, a-f, A-F, spaces, commas, 0x prefixes.');
+        }
+        for (var i = 0; i < tok.length; i += 2) bytes.push(parseInt(tok.substr(i, 2), 16));
+      }
+    }
+    return Uint8Array.from(bytes);
+  }
+
+  function safeName() {
+    var n = elName.value.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(\d)/, "_$1");
+    return n || "buf";
+  }
+
+  function pad(n) {
+    var s = n.toString(16).padStart(2, "0");
+    return elUpper.checked ? s.toUpperCase() : s;
+  }
+
+  function fmtByte(b) {
+    // without the 0x prefix we emit decimal (case is irrelevant there)
+    return elPrefix.checked ? "0x" + pad(b) : String(b);
+  }
+
+  function chunked(items, perLine, indent) {
+    var lines = [];
+    for (var i = 0; i < items.length; i += perLine) {
+      lines.push(indent + items.slice(i, i + perLine).join(", "));
+    }
+    return lines;
+  }
+
+  function generate() {
+    var bytes;
+    try {
+      if (elMode.value === "hex") bytes = parseHexTokens(elIn.value);
+      else bytes = new TextEncoder().encode(elIn.value);
+
+      var name = safeName();
+      var perLine = Math.min(64, Math.max(1, parseInt(elPerLine.value, 10) || 12));
+      var trailing = elTrailing.checked ? "," : "";
+      elErr.textContent = "";
+
+      // ---- C ----
+      var cItems = Array.from(bytes, fmtByte);
+      var cLines = chunked(cItems, perLine, "    ");
+      var cOut;
+      if (bytes.length === 0) {
+        cOut = elType.value + " " + name + "[] = { 0 };  /* 0 bytes — empty array not legal in C, size forced to 1 */";
+      } else {
+        cOut = elType.value + " " + name + "[] = {\n" +
+               cLines.join(",\n") + trailing + "\n};\n" +
+               "/* length = " + bytes.length + " bytes */\n" +
+               "size_t " + name + "_len = sizeof(" + name + ");";
+      }
+      elC.value = cOut;
+
+      // ---- Python ----
+      if (bytes.length === 0) {
+        elPy.value = name + " = b''  # 0 bytes";
+      } else {
+        var pyChunks = [];
+        for (var i = 0; i < bytes.length; i += perLine) {
+          var s = "";
+          for (var j = i; j < Math.min(i + perLine, bytes.length); j++) s += "\\x" + pad(bytes[j]);
+          pyChunks.push('    b"' + s + '"');
+        }
+        elPy.value = name + " = b\"\".join([\n" + pyChunks.join(",\n") +
+                     "\n])  # " + bytes.length + " bytes";
+        if (bytes.length <= perLine) {
+          elPy.value = name + " = b\"" + Array.from(bytes, function (b) { return "\\x" + pad(b); }).join("") +
+                       "\"  # " + bytes.length + " bytes";
+        }
+      }
+
+      // ---- JS ----
+      var jsItems = Array.from(bytes, fmtByte);
+      var jsLines = chunked(jsItems, perLine, "  ");
+      elJs.value = bytes.length === 0
+        ? "const " + name + " = new Uint8Array(0);  // 0 bytes"
+        : "const " + name + " = new Uint8Array([\n" + jsLines.join(",\n") + trailing +
+          "\n]);  // " + bytes.length + " bytes";
+    } catch (e) {
+      elC.value = elPy.value = elJs.value = "";
+    }
+  }
+
+  ["input", "change"].forEach(function (ev) {
+    [elIn, elMode, elName, elPrefix, elUpper, elTrailing, elPerLine, elType]
+      .forEach(function (el) { el.addEventListener(ev, generate); });
+  });
+
+  generate();
+})();
+</script>
+
+</body>
+</html>

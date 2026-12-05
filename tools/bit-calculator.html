@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bit Calculator — 64-bit AND, OR, XOR, NOT, Shift with Visual Bit Grids</title>
+<meta name="description" content="Free online bitwise calculator for 64-bit operands in hex, decimal or binary: AND, OR, XOR, NOT, left/right shift and bit-mask highlighting on clickable bit grids. Runs entirely in your browser.">
+<link rel="canonical" href="https://survivor8793.github.io/tools/bit-calculator.html">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="../index.html">DevUtils</a>
+  <nav class="site-nav">
+    <a href="../index.html">Home</a>
+    <a href="hex-converter.html">Hex Converter</a>
+    <a href="byte-array-generator.html">Byte Array Generator</a>
+    <a href="bit-calculator.html" aria-current="page">Bit Calculator</a>
+    <a href="base-converter.html">Base Converter</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Bit Calculator <span class="badge">64-bit · visual</span></h1>
+  <p class="lede">
+    A visual bitwise workbench: two 64-bit operands entered in hex, decimal or binary,
+    all core operations (AND / OR / XOR / NOT / shifts), and a clickable bit grid so you
+    can watch exactly which bits end up where.
+    <strong>All processing happens in your browser.</strong>
+  </p>
+
+  <section class="tool" aria-label="bit calculator">
+    <div class="controls">
+      <div>
+        <label for="radix">Input / display radix</label>
+        <select id="radix">
+          <option value="16" selected>Hexadecimal</option>
+          <option value="10">Decimal</option>
+          <option value="2">Binary</option>
+        </select>
+      </div>
+      <div>
+        <label for="op">Operation</label>
+        <select id="op">
+          <option value="and" selected>A AND B</option>
+          <option value="or">A OR B</option>
+          <option value="xor">A XOR B</option>
+          <option value="not">NOT A</option>
+          <option value="shl">A &lt;&lt; n (shift left)</option>
+          <option value="shr">A &gt;&gt; n (logical shift right)</option>
+        </select>
+      </div>
+      <div>
+        <label for="shift">Shift amount n</label>
+        <input type="number" id="shift" value="4" min="0" max="64">
+      </div>
+      <div class="check">
+        <input type="checkbox" id="applyMask">
+        <label for="applyMask">Apply mask to result (R &amp; M)</label>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label for="inA">Operand A</label>
+        <input type="text" id="inA" spellcheck="false" value="0xF0F0F0F0F0F0F0F0">
+        <div class="bits-block">
+          <div class="bits-label"><span>bit 63</span><span>click to toggle · bit 0</span></div>
+          <div class="bits editable" id="gridA"></div>
+        </div>
+      </div>
+      <div>
+        <label for="inB">Operand B</label>
+        <input type="text" id="inB" spellcheck="false" value="0x123456789ABCDEF0">
+        <div class="bits-block">
+          <div class="bits-label"><span>bit 63</span><span>click to toggle · bit 0</span></div>
+          <div class="bits editable" id="gridB"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label for="inMask">Bit mask M (highlights bits in the result grid)</label>
+        <input type="text" id="inMask" spellcheck="false" value="0x00000000FFFFFFFF">
+        <div class="bits-block">
+          <div class="bits-label"><span>bit 63</span><span>mask · bit 0</span></div>
+          <div class="bits editable" id="gridM"></div>
+        </div>
+      </div>
+      <div>
+        <label>Result R</label>
+        <input type="text" id="outHex" readonly spellcheck="false" aria-label="result hex">
+        <table class="kv" id="resultTable">
+          <tr><th>hex</th><td id="rHex">—</td></tr>
+          <tr><th>unsigned decimal</th><td id="rDec">—</td></tr>
+          <tr><th>signed decimal (two's complement)</th><td id="rSigned">—</td></tr>
+          <tr><th>binary</th><td id="rBin" style="font-size:0.72rem;word-break:break-all"></td></tr>
+          <tr><th>bits set</th><td id="rBits">—</td></tr>
+        </table>
+        <div class="bits-block">
+          <div class="bits-label"><span>bit 63</span><span>result · bit 0</span></div>
+          <div class="bits" id="gridR"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="error" id="bitError" role="alert"></p>
+    <p class="note">Values are treated as unsigned 64-bit. NOT, shifts and the mask apply to A / the result only; B is unused for those operations. The signed row interprets the result in two's complement.</p>
+  </section>
+
+  <article class="seo">
+    <h2>What this tool does</h2>
+    <p>
+      Bitwise operators work on the individual bits of integers rather than on their numeric
+      values. Every operand here is a 64-bit word shown as a grid of 64 cells, most-significant
+      bit on the left. Type values in hex, decimal or binary, or click cells to flip bits —
+      fields and grids stay in sync.
+    </p>
+    <h2>The operations</h2>
+    <ul>
+      <li><strong>AND (A &amp; B)</strong> — 1 only where both operands have 1. Used to <em>extract or clear</em> bits: <code class="inline">x &amp; 0xFF</code> keeps the low byte.</li>
+      <li><strong>OR (A | B)</strong> — 1 where either operand is 1. Used to <em>set</em> flags: <code class="inline">flags |= READABLE</code>.</li>
+      <li><strong>XOR (A ^ B)</strong> — 1 where the operands differ. Used to <em>toggle</em> bits and compare patterns; <code class="inline">A ^ A = 0</code>, and XOR with an all-ones word is exactly NOT.</li>
+      <li><strong>NOT (~A)</strong> — flips all 64 bits, computed as <code class="inline">A ^ 0xFFFFFFFFFFFFFFFF</code> so the result stays inside 64 bits.</li>
+      <li><strong>Shift left (A &lt;&lt; n)</strong> — bits move n positions up, the low n become 0, bits pushed past bit 63 fall off (overflow). Equals multiplication by 2ⁿ when nothing is lost.</li>
+      <li><strong>Shift right (A &gt;&gt; n)</strong> — bits move down, low bits discarded, zeros enter from the top: unsigned division by 2ⁿ (a <em>logical</em> shift; an <em>arithmetic</em> one copies the sign bit instead).</li>
+    </ul>
+    <h2>Bit masks</h2>
+    <p>
+      A mask is a word whose 1-bits mark the positions you care about. The idiom
+      <code class="inline">(x &gt;&gt; k) &amp; 1</code> reads bit k; <code class="inline">x &amp; ~M</code>
+      clears the bits in M; <code class="inline">x |= M</code> sets them. The mask field here
+      highlights matched positions in the result grid (amber underline), and "apply mask"
+      replaces the result with <code class="inline">R &amp; M</code> — handy for pulling one
+      field out of a packed header.
+    </p>
+    <h3>Example</h3>
+    <pre>A = 0xF0  →  1111 0000
+B = 0x3C  →  0011 1100
+A &amp; B = 0x30 →  0011 0000   (common bits only)
+A | B = 0xFC →  1111 1100
+A ^ B = 0xCC →  1100 1100   (where they differ)</pre>
+
+    <h2>Frequently asked questions</h2>
+
+    <h3>Why 64 bits — JavaScript can't do that natively?</h3>
+    <p>JavaScript's <code class="inline">|</code>, <code class="inline">&amp;</code> and friends coerce operands to <em>signed 32-bit</em> integers, silently truncating larger values. This tool uses <code class="inline">BigInt</code>, so a full 64-bit word is exact — no precision loss beyond 2⁵³ like with regular Number values.</p>
+
+    <h3>What is two's complement and why is there a signed row?</h3>
+    <p>The same bit pattern can be read two ways. Unsigned: 0…2⁶⁴−1. Signed (two's complement): the top bit is the sign and negatives count down from all-ones, so <code class="inline">0xFFFF…FFFF</code> is −1 and <code class="inline">0x8000…0000</code> is −2⁶³. Hardware registers are usually unsigned; C <code class="inline">int64_t</code> uses the signed reading.</p>
+
+    <h3>Logical vs arithmetic shift right — what's the difference?</h3>
+    <p>Logical shift right inserts 0 at the top; arithmetic shift right copies the sign bit in, which is the correct division by 2ⁿ for negative signed numbers (−8 &gt;&gt; 1 = −4 arithmetically, but a huge positive value logically). This calculator shifts logically because it treats operands as unsigned.</p>
+
+    <h3>Does my input leave the page?</h3>
+    <p>No — there is no server. The calculator is plain JavaScript in the page, so it works offline and nothing you type is transmitted anywhere.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p>DevUtils — free developer utilities, works offline in your browser.</p>
+  <p>Contact: <a href="mailto:contact@survival.ops.mode">survival.ops.mode@proton.me</a></p>
+</footer>
+
+<script>
+"use strict";
+(function () {
+  var M64 = (1n << 64n) - 1n;   // 0xFFFFFFFFFFFFFFFF
+
+  var elRadix = document.getElementById("radix");
+  var elOp = document.getElementById("op");
+  var elShift = document.getElementById("shift");
+  var elApply = document.getElementById("applyMask");
+  var elA = document.getElementById("inA");
+  var elB = document.getElementById("inB");
+  var elMask = document.getElementById("inMask");
+  var gridA = document.getElementById("gridA");
+  var gridB = document.getElementById("gridB");
+  var gridM = document.getElementById("gridM");
+  var gridR = document.getElementById("gridR");
+  var elErr = document.getElementById("bitError");
+
+  var bitsA = 0xF0F0F0F0F0F0F0F0n, bitsB = 0x123456789ABCDEF0n, bitsM = 0x00000000FFFFFFFFn;
+
+  function fail(msg) { elErr.textContent = "⚠ " + msg; throw new Error(msg); }
+
+  // ---------- parsing / formatting ----------
+
+  function parseValue(str, radix) {
+    var s = str.trim().replace(/[\s_]/g, "");
+    if (s === "") s = "0";
+    if (/^[-+]/.test(s)) fail('Negative / "+" values are not accepted — enter unsigned 64-bit values (the result row shows the two\'s-complement reading).');
+    s = s.replace(/^0[xXbBoO]/, "");
+    var re = radix === 16 ? /^[0-9a-fA-F]+$/
+           : radix === 10 ? /^\d+$/
+           : /^[01]+$/;
+    if (!re.test(s)) {
+      var name = radix === 16 ? "hexadecimal" : radix === 10 ? "decimal" : "binary";
+      var bad = s.match(radix === 16 ? /[^0-9a-fA-F]/g : radix === 10 ? /[^0-9]/g : /[^01]/g);
+      fail('"' + str.trim().slice(0, 24) + '" is not a valid ' + name + ' number' +
+           (bad ? ' (offending characters: ' + Array.from(new Set(bad)).join(" ") + ')' : '') + '.');
+    }
+    var prefix = radix === 16 ? "0x" : radix === 2 ? "0b" : "";
+    var v;
+    try { v = BigInt(prefix + s); }
+    catch (e) { fail('Could not parse "' + str + '" as a radix-' + radix + ' number.'); }
+    if (v > M64) fail('Value exceeds 64 bits (max 0xFFFFFFFFFFFFFFFF = 18446744073709551615).');
+    return v & M64;
+  }
+
+  function fmt(v, radix) {
+    if (radix === 16) return "0x" + v.toString(16).toUpperCase().padStart(16, "0");
+    if (radix === 2)  return v.toString(2).padStart(64, "0");
+    return v.toString(10);
+  }
+
+  // ---------- grids ----------
+
+  function buildGrid(el, onChange) {
+    var cells = [];
+    for (var i = 63; i >= 0; i--) {
+      var c = document.createElement("span");
+      c.textContent = "0";
+      c.title = "bit " + i;
+      c.addEventListener("click", (function (bit) {
+        return function () { onChange(bit); };
+      })(i));
+      el.appendChild(c);
+      cells.push({ el: c, bit: i });
+    }
+    return cells;
+  }
+
+  function paint(cells, value, maskValue) {
+    for (var k = 0; k < cells.length; k++) {
+      var on = ((value >> BigInt(cells[k].bit)) & 1n) === 1n;
+      cells[k].el.textContent = on ? "1" : "0";
+      cells[k].el.classList.toggle("on", on);
+      if (maskValue !== undefined) {
+        var inMask = ((maskValue >> BigInt(cells[k].bit)) & 1n) === 1n;
+        cells[k].el.classList.toggle("masked", inMask);
+      }
+    }
+  }
+
+  var cellsA = buildGrid(gridA, function (bit) {
+    bitsA ^= (1n << BigInt(bit));
+    elA.value = fmt(bitsA, Number(elRadix.value));
+    compute();
+  });
+  var cellsB = buildGrid(gridB, function (bit) {
+    bitsB ^= (1n << BigInt(bit));
+    elB.value = fmt(bitsB, Number(elRadix.value));
+    compute();
+  });
+  var cellsM = buildGrid(gridM, function (bit) {
+    bitsM ^= (1n << BigInt(bit));
+    elMask.value = fmt(bitsM, Number(elRadix.value));
+    compute();
+  });
+  var cellsR = buildGrid(gridR, function () {});
+  cellsR.forEach(function (c) { c.el.classList.add("result"); gridR.classList.remove("editable"); });
+
+  // ---------- text inputs ----------
+
+  function bindText(el, get, set) {
+    el.addEventListener("change", function () {
+      try { set(parseValue(el.value, Number(elRadix.value))); elErr.textContent = ""; compute(); }
+      catch (e) { /* message shown */ }
+    });
+  }
+  bindText(elA, function () { return bitsA; }, function (v) { bitsA = v; });
+  bindText(elB, function () { return bitsB; }, function (v) { bitsB = v; });
+  bindText(elMask, function () { return bitsM; }, function (v) { bitsM = v; });
+
+  elRadix.addEventListener("change", function () {
+    var r = Number(elRadix.value);
+    elA.value = fmt(bitsA, r);
+    elB.value = fmt(bitsB, r);
+    elMask.value = fmt(bitsM, r);
+    compute();
+  });
+
+  [elOp, elShift, elApply].forEach(function (el) {
+    el.addEventListener("change", compute);
+    el.addEventListener("input", compute);
+  });
+
+  function setBitList(v) {
+    var idx = [];
+    for (var i = 0n; i < 64n; i++) {
+      if (((v >> i) & 1n) === 1n) idx.push(i.toString());
+    }
+    return idx.length ? idx.join(", ") : "none";
+  }
+
+  // ---------- core ----------
+
+  function compute() {
+    var op = elOp.value;
+    var res;
+    if (op === "and") res = bitsA & bitsB;
+    else if (op === "or") res = bitsA | bitsB;
+    else if (op === "xor") res = bitsA ^ bitsB;
+    else if (op === "not") res = bitsA ^ M64;
+    else {
+      var n = parseInt(elShift.value, 10);
+      if (isNaN(n) || n < 0) n = 0;
+      if (n > 64) n = 64;
+      res = op === "shl" ? (bitsA << BigInt(n)) & M64 : bitsA >> BigInt(n);
+    }
+    if (elApply.checked) res = res & bitsM;
+    res &= M64;
+
+    var r = Number(elRadix.value);
+    elA.value = fmt(bitsA, r);
+    elB.value = fmt(bitsB, r);
+    elMask.value = fmt(bitsM, r);
+
+    var signed = res >= (1n << 63n) ? res - (1n << 64n) : res;
+    document.getElementById("rHex").textContent = "0x" + res.toString(16).toUpperCase().padStart(16, "0");
+    document.getElementById("rDec").textContent = res.toString(10);
+    document.getElementById("rSigned").textContent = signed.toString(10);
+    document.getElementById("rBin").textContent = res.toString(2).padStart(64, "0");
+    document.getElementById("rBits").textContent = setBitList(res);
+
+    paint(cellsA, bitsA);
+    paint(cellsB, bitsB);
+    paint(cellsM, bitsM);
+    paint(cellsR, res, bitsM);
+  }
+
+  compute();
+})();
+</script>
+
+</body>
+</html>
